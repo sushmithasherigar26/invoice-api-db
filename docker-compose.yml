@@ -1,0 +1,41 @@
+services:
+  app-memory:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      STORAGE_BACKEND: memory
+    ports:
+      - "8080:8080"
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: invoices
+      POSTGRES_USER: invoices_user
+      POSTGRES_PASSWORD: invoices_pass
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U invoices_user -d invoices"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  app-postgres:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      STORAGE_BACKEND: database
+      DATABASE_URL: postgresql+psycopg://invoices_user:invoices_pass@postgres:5432/invoices
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+
+volumes:
+  postgres_data:
